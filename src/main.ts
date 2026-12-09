@@ -10,7 +10,7 @@ import { FrontmatterVisibility } from './frontmatterVisibility';
 import { CategoryRegistry } from './categoryRegistry';
 import { CategoryManagerModal } from './categoryManager';
 
-export default class ShikiShelfPlugin extends Plugin {
+export default class OneMediaLibPlugin extends Plugin {
   settings: ShelfSettings;
   private storage: VaultRepository;
   private api: ShikimoriService;
@@ -62,7 +62,7 @@ export default class ShikiShelfPlugin extends Plugin {
   private async reportDuplicates(){
     const groups=await this.storage.findDuplicateGroups();
     if(!groups.length)return;
-    console.warn('ShikiShelf: existing duplicate records (left untouched)',groups);
+    console.warn('OneMediaLib: existing duplicate records (left untouched)',groups);
     const summary=groups.slice(0,4).map(group=>`${group.title}: ${group.files.join(', ')}`).join(' · ');
     new Notice(`Найдены дубликаты Shikimori (${groups.length} групп). Файлы не удалялись. ${summary}${groups.length>4?' Полный список — в консоли разработчика.':''}`,12000);
   }
@@ -88,8 +88,8 @@ export default class ShikiShelfPlugin extends Plugin {
   async activateSimilar(kind:MediaKind,id:number|string){await this.activateGraph();const leaf=this.app.workspace.getLeavesOfType(GRAPH_VIEW_TYPE)[0];if(leaf)(leaf.view as EmotionGraphView).showSimilarFor(kind,id);}
 }
 class ShelfSettingTab extends PluginSettingTab {
-  constructor(app:PluginSettingTab['app'],private plugin:ShikiShelfPlugin){super(app,plugin);}
-  display(){const {containerEl}=this;containerEl.empty();containerEl.createEl('h2',{text:'ShikiShelf'});
+  constructor(app:PluginSettingTab['app'],private plugin:OneMediaLibPlugin){super(app,plugin);}
+  display(){const {containerEl}=this;containerEl.empty();containerEl.createEl('h2',{text:'OneMediaLib'});
     new Setting(containerEl).setName('Папка медиатеки').setDesc('Markdown-карточки хранятся внутри этой папки хранилища.').addText(t=>t.setValue(this.plugin.settings.libraryPath).onChange(async v=>{this.plugin.settings.libraryPath=v.trim().replace(/\/$/,'')||'Медиатека';await this.plugin.saveSettings();await this.plugin['storage'].ensureFolders();}));
     new Setting(containerEl).setName('Имя пользователя Shikimori').setDesc('Используется для импорта публичного списка, пароль не нужен.').addText(t=>t.setValue(this.plugin.settings.shikimoriUsername).onChange(async v=>{this.plugin.settings.shikimoriUsername=v.trim();await this.plugin.saveSettings();}));
     new Setting(containerEl).setName('User-Agent').setDesc('Имя плагина в запросах к API Shikimori.').addText(t=>t.setValue(this.plugin.settings.userAgent).onChange(async v=>{this.plugin.settings.userAgent=v.trim()||DEFAULT_SETTINGS.userAgent;await this.plugin.saveSettings();}));
@@ -97,7 +97,7 @@ class ShelfSettingTab extends PluginSettingTab {
     containerEl.createEl('h3',{text:'Секции карточки'});
     const labels:Record<Exclude<CardSection,'progress'>,string>={info:'Основная информация',emotions:'Эмоциональный профиль',tags:'Мои теги',characters:'Персонажи',notes:'Личные заметки'};
     (Object.keys(labels) as Array<keyof typeof labels>).forEach(key=>new Setting(containerEl).setName(labels[key]).addToggle(t=>t.setValue(this.plugin.settings.cardSections?.[key]??true).onChange(async v=>{this.plugin.settings.cardSections={...DEFAULT_SETTINGS.cardSections,...this.plugin.settings.cardSections,[key]:v};await this.plugin.saveSettings();this.plugin.refreshNotePreviews();})));
-    new Setting(containerEl).setName('Показывать YAML').setDesc('Отображать Frontmatter у карточек ShikiShelf во всех режимах.').addToggle(t=>t.setValue(this.plugin.settings.showYaml).onChange(async v=>{this.plugin.settings.showYaml=v;await this.plugin.saveSettings();this.plugin.refreshNotePreviews();}));
+    new Setting(containerEl).setName('Показывать YAML').setDesc('Отображать Frontmatter у карточек OneMediaLib во всех режимах.').addToggle(t=>t.setValue(this.plugin.settings.showYaml).onChange(async v=>{this.plugin.settings.showYaml=v;await this.plugin.saveSettings();this.plugin.refreshNotePreviews();}));
     containerEl.createEl('h3',{text:'Эмо-граф'});
     createInfluenceControl(containerEl,this.plugin.settings,()=>void this.plugin.saveSettings());
     const thresholdRow=containerEl.createDiv({cls:'ss-graph-threshold-setting'});

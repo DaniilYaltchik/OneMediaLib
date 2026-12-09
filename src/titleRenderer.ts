@@ -63,10 +63,10 @@ export class TitleRenderer {
               found = { file, data: { ...fm, id, kind, source: fm.source, name: fm.name ?? file.basename, image: { original: poster, preview: poster } } as ShelfEntry };
             }
           }
-        } catch (error) { console.warn('ShikiShelf: could not read card frontmatter directly', error); }
+        } catch (error) { console.warn('OneMediaLib: could not read card frontmatter directly', error); }
       }
     }
-    if (!found) { el.setText('Запись ShikiShelf не найдена.'); return; }
+    if (!found) { el.setText('Запись OneMediaLib не найдена.'); return; }
     let data:any=found.data;
     const characters=Array.isArray(data.characters)?data.characters:[];
     const hasMain=characters.some(isMainShikimoriCharacter);

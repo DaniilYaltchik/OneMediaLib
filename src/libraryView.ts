@@ -392,7 +392,7 @@ export class AddMediaModal extends Modal {
             catch (error) {
               detailsSucceeded = false;
               failed++;
-              console.warn('ShikiShelf: подробные данные не получены; сохранены только данные профиля', id, error);
+              console.warn('OneMediaLib: подробные данные не получены; сохранены только данные профиля', id, error);
               full = existing ? existing.data : { ...entity, id, kind, shikimoriDetailsVersion: 0 };
             }
             if (existing && !detailsSucceeded) {
@@ -411,7 +411,7 @@ export class AddMediaModal extends Modal {
           }
         } catch (error) {
           failed++;
-          console.error('ShikiShelf: не удалось импортировать запись', entity?.id, error);
+          console.error('OneMediaLib: не удалось импортировать запись', entity?.id, error);
         }
         done++;
         setProgress('Обработка медиатеки', done, total);

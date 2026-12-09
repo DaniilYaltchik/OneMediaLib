@@ -99,7 +99,7 @@ export class FrontmatterVisibility {
     if (!file) { new Notice('Сначала откройте заметку.'); return; }
     const frontmatter = this.app.metadataCache.getFileCache(file)?.frontmatter;
     if (!(frontmatter?.shikishelf === true || (frontmatter?.source === 'shikimori' && frontmatter?.externalId != null))) {
-      new Notice('Активная заметка не является карточкой ShikiShelf.'); return;
+      new Notice('Активная заметка не является карточкой OneMediaLib.'); return;
     }
     if (this.revealed.has(file.path)) this.revealed.delete(file.path); else this.revealed.add(file.path);
     this.refresh();

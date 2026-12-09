@@ -84,7 +84,7 @@ export class GoogleBooksService {
     let reason='';
     try { const error=JSON.parse(body)?.error;detail=error?.message??'';reason=error?.errors?.map((item:any)=>item?.reason).filter(Boolean).join(', ')??''; } catch { detail = body.replace(/\s+/g, ' ').slice(0, 240); }
     if (status === 429) {
-      const keyHint=this.apiKey().trim()?'Проверьте квоту проекта Google Cloud или повторите позже.':'Добавьте собственный API key в настройках ShikiShelf, чтобы использовать отдельную квоту проекта.';
+      const keyHint=this.apiKey().trim()?'Проверьте квоту проекта Google Cloud или повторите позже.':'Добавьте собственный API key в настройках OneMediaLib, чтобы использовать отдельную квоту проекта.';
       return `Google Books вернул 429${reason?` (${reason})`:''}${detail?`: ${detail}`:'.'} ${keyHint}`;
     }
     return `Google Books ответил с кодом ${status}${detail ? `: ${detail}` : '.'}`;
