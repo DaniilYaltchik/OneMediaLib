@@ -20,9 +20,10 @@ export default class OneMediaLibPlugin extends Plugin {
   async onload() {
     await this.loadSettings();
     this.frontmatterVisibility=new FrontmatterVisibility(this.app,()=>this.settings.showYaml);
-    // The source-editor extension is optional on mobile. Some mobile builds load
-    // CodeMirror through a separate runtime and reject plugin-provided extensions.
-    if (!Platform.isMobile) this.registerEditorExtension(this.frontmatterVisibility.extension());
+    // The source-editor extension is optional on mobile. Use both Obsidian's flag
+    // and browser signals because embedded Android WebViews may report the flag late.
+    const mobileRuntime = Platform.isMobile || document.body.classList.contains('is-mobile') || /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
+    if (!mobileRuntime) this.registerEditorExtension(this.frontmatterVisibility.extension());
     this.app.workspace.onLayoutReady(()=>this.frontmatterVisibility.refresh());
     this.registerEvent(this.app.workspace.on('file-open',()=>this.frontmatterVisibility.refresh()));
     this.registerEvent(this.app.metadataCache.on('changed',file=>{if(this.app.workspace.getActiveFile()?.path===file.path)this.frontmatterVisibility.refresh();}));

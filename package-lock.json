@@ -1,6 +1,6 @@
 {
   "name": "onemedialib",
-  "version": "1.2.5",
+  "version": "1.2.6",
   "description": "Markdown-first anime and manga library for Obsidian",
   "main": "main.js",
   "scripts": {
