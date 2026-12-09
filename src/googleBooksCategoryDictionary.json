@@ -1,0 +1,381 @@
+{
+  "version": "0.1.0",
+  "locale": "ru-RU",
+  "description": "Авторский стартовый словарь нормализации категорий Google Books для OML. Не является полным BISAC.",
+  "categories": [
+    {
+      "id": "thriller",
+      "name": "Триллер",
+      "type": "genre"
+    },
+    {
+      "id": "detective",
+      "name": "Детектив",
+      "type": "genre"
+    },
+    {
+      "id": "police-procedural",
+      "name": "Полицейский детектив",
+      "type": "genre"
+    },
+    {
+      "id": "international-crime-mystery",
+      "name": "Международный детектив",
+      "type": "genre"
+    },
+    {
+      "id": "cozy-mystery",
+      "name": "Уютный детектив",
+      "type": "genre"
+    },
+    {
+      "id": "crime-fiction",
+      "name": "Криминальная проза",
+      "type": "genre"
+    },
+    {
+      "id": "fantasy",
+      "name": "Фэнтези",
+      "type": "genre"
+    },
+    {
+      "id": "science-fiction",
+      "name": "Научная фантастика",
+      "type": "genre"
+    },
+    {
+      "id": "romance",
+      "name": "Романтика",
+      "type": "genre"
+    },
+    {
+      "id": "horror",
+      "name": "Ужасы",
+      "type": "genre"
+    },
+    {
+      "id": "adventure",
+      "name": "Приключения",
+      "type": "genre"
+    },
+    {
+      "id": "historical-fiction",
+      "name": "Историческая проза",
+      "type": "genre"
+    },
+    {
+      "id": "literary-fiction",
+      "name": "Литературная проза",
+      "type": "genre"
+    },
+    {
+      "id": "humor",
+      "name": "Юмор",
+      "type": "genre"
+    },
+    {
+      "id": "short-stories",
+      "name": "Рассказы",
+      "type": "genre"
+    },
+    {
+      "id": "self-development",
+      "name": "Саморазвитие",
+      "type": "theme"
+    },
+    {
+      "id": "psychology",
+      "name": "Психология",
+      "type": "theme"
+    },
+    {
+      "id": "practice-management",
+      "name": "Управление практикой",
+      "type": "theme"
+    },
+    {
+      "id": "business-economics",
+      "name": "Бизнес и экономика",
+      "type": "theme"
+    },
+    {
+      "id": "history",
+      "name": "История",
+      "type": "theme"
+    },
+    {
+      "id": "philosophy",
+      "name": "Философия",
+      "type": "theme"
+    },
+    {
+      "id": "science",
+      "name": "Наука",
+      "type": "theme"
+    },
+    {
+      "id": "programming",
+      "name": "Программирование",
+      "type": "theme"
+    },
+    {
+      "id": "education",
+      "name": "Образование",
+      "type": "theme"
+    },
+    {
+      "id": "health-fitness",
+      "name": "Здоровье и фитнес",
+      "type": "theme"
+    },
+    {
+      "id": "cooking",
+      "name": "Кулинария",
+      "type": "theme"
+    },
+    {
+      "id": "travel",
+      "name": "Путешествия",
+      "type": "theme"
+    },
+    {
+      "id": "art",
+      "name": "Искусство",
+      "type": "theme"
+    },
+    {
+      "id": "religion",
+      "name": "Религия",
+      "type": "theme"
+    }
+  ],
+  "pathMappings": [
+    {
+      "paths": [
+        "Fiction / Thrillers / General",
+        "Fiction/Thrillers/General",
+        "Fiction / Thriller / General"
+      ],
+      "categoryIds": [
+        "thriller"
+      ]
+    },
+    {
+      "paths": [
+        "Fiction / Mystery & Detective / General",
+        "Fiction / Mystery and Detective / General"
+      ],
+      "categoryIds": [
+        "detective"
+      ]
+    },
+    {
+      "paths": [
+        "Fiction / Mystery & Detective / Police Procedural",
+        "Fiction / Mystery and Detective / Police Procedural"
+      ],
+      "categoryIds": [
+        "police-procedural"
+      ]
+    },
+    {
+      "paths": [
+        "Fiction / Mystery & Detective / International Crime & Mystery",
+        "Fiction / Mystery and Detective / International Crime and Mystery"
+      ],
+      "categoryIds": [
+        "international-crime-mystery"
+      ]
+    },
+    {
+      "paths": [
+        "Fiction / Mystery & Detective / Cozy / General"
+      ],
+      "categoryIds": [
+        "cozy-mystery"
+      ]
+    },
+    {
+      "paths": [
+        "Fiction / Fantasy / General"
+      ],
+      "categoryIds": [
+        "fantasy"
+      ]
+    },
+    {
+      "paths": [
+        "Fiction / Science Fiction / General",
+        "Fiction / Sci-Fi / General"
+      ],
+      "categoryIds": [
+        "science-fiction"
+      ]
+    },
+    {
+      "paths": [
+        "Fiction / Romance / General"
+      ],
+      "categoryIds": [
+        "romance"
+      ]
+    },
+    {
+      "paths": [
+        "Fiction / Horror / General"
+      ],
+      "categoryIds": [
+        "horror"
+      ]
+    },
+    {
+      "paths": [
+        "Fiction / Action & Adventure / General",
+        "Fiction / Action and Adventure / General"
+      ],
+      "categoryIds": [
+        "adventure"
+      ]
+    },
+    {
+      "paths": [
+        "Fiction / Historical / General"
+      ],
+      "categoryIds": [
+        "historical-fiction"
+      ]
+    },
+    {
+      "paths": [
+        "Fiction / Literary / General"
+      ],
+      "categoryIds": [
+        "literary-fiction"
+      ]
+    },
+    {
+      "paths": [
+        "Fiction / Humorous / General",
+        "Fiction / Humor / General"
+      ],
+      "categoryIds": [
+        "humor"
+      ]
+    },
+    {
+      "paths": [
+        "Self-Help / Personal Growth / General",
+        "Self Help / Personal Growth / General"
+      ],
+      "categoryIds": [
+        "self-development"
+      ]
+    },
+    {
+      "paths": [
+        "Psychology / Practice Management",
+        "Psychology/Practice Management"
+      ],
+      "categoryIds": [
+        "psychology",
+        "practice-management"
+      ]
+    },
+    {
+      "paths": [
+        "Business & Economics / General",
+        "Business and Economics / General"
+      ],
+      "categoryIds": [
+        "business-economics"
+      ]
+    },
+    {
+      "paths": [
+        "History / General"
+      ],
+      "categoryIds": [
+        "history"
+      ]
+    },
+    {
+      "paths": [
+        "Philosophy / General"
+      ],
+      "categoryIds": [
+        "philosophy"
+      ]
+    },
+    {
+      "paths": [
+        "Science / General"
+      ],
+      "categoryIds": [
+        "science"
+      ]
+    },
+    {
+      "paths": [
+        "Computers / Programming / General",
+        "Computers / Programming"
+      ],
+      "categoryIds": [
+        "programming"
+      ]
+    },
+    {
+      "paths": [
+        "Education / General"
+      ],
+      "categoryIds": [
+        "education"
+      ]
+    },
+    {
+      "paths": [
+        "Health & Fitness / General",
+        "Health and Fitness / General"
+      ],
+      "categoryIds": [
+        "health-fitness"
+      ]
+    },
+    {
+      "paths": [
+        "Cooking / General"
+      ],
+      "categoryIds": [
+        "cooking"
+      ]
+    },
+    {
+      "paths": [
+        "Travel / General"
+      ],
+      "categoryIds": [
+        "travel"
+      ]
+    },
+    {
+      "paths": [
+        "Art / General"
+      ],
+      "categoryIds": [
+        "art"
+      ]
+    },
+    {
+      "paths": [
+        "Religion / General"
+      ],
+      "categoryIds": [
+        "religion"
+      ]
+    }
+  ],
+  "sourceNotes": [
+    "Google Books documents volumeInfo.categories as strings and does not guarantee every category follows BISAC.",
+    "Unknown paths must remain visible for manual mapping; do not infer a translation from the final path segment alone.",
+    "General is treated as a hierarchy marker only when the complete path has a known mapping."
+  ]
+}

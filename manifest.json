@@ -1,0 +1,9 @@
+{
+  "id": "shikishelf",
+  "name": "ShikiShelf",
+  "version": "1.2.2",
+  "minAppVersion": "1.5.0",
+  "description": "Персональная медиатека аниме, манги и книг на Markdown-файлах с интеграцией Shikimori и Google Books.",
+  "author": "ShikiShelf contributors",
+  "isDesktopOnly": false
+}
