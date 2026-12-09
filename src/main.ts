@@ -1,4 +1,4 @@
-import { MarkdownPostProcessorContext, MarkdownView, Notice, Plugin, PluginSettingTab, Setting, WorkspaceLeaf } from 'obsidian';
+import { MarkdownPostProcessorContext, MarkdownView, Notice, Platform, Plugin, PluginSettingTab, Setting, WorkspaceLeaf } from 'obsidian';
 import { CardSection, DEFAULT_SETTINGS, ensureBuiltinEmotionScales, MediaKind, ShelfSettings } from './types';
 import { VaultRepository } from './vaultRepository';
 import { ShikimoriService } from './shikimoriService';
@@ -20,7 +20,9 @@ export default class OneMediaLibPlugin extends Plugin {
   async onload() {
     await this.loadSettings();
     this.frontmatterVisibility=new FrontmatterVisibility(this.app,()=>this.settings.showYaml);
-    this.registerEditorExtension(this.frontmatterVisibility.extension());
+    // The source-editor extension is optional on mobile. Some mobile builds load
+    // CodeMirror through a separate runtime and reject plugin-provided extensions.
+    if (!Platform.isMobile) this.registerEditorExtension(this.frontmatterVisibility.extension());
     this.app.workspace.onLayoutReady(()=>this.frontmatterVisibility.refresh());
     this.registerEvent(this.app.workspace.on('file-open',()=>this.frontmatterVisibility.refresh()));
     this.registerEvent(this.app.metadataCache.on('changed',file=>{if(this.app.workspace.getActiveFile()?.path===file.path)this.frontmatterVisibility.refresh();}));

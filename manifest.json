@@ -1,7 +1,7 @@
 {
   "id": "shikishelf",
   "name": "OneMediaLib",
-  "version": "1.2.4",
+  "version": "1.2.5",
   "minAppVersion": "1.5.0",
   "description": "Персональная медиатека аниме, манги и книг для Obsidian с интеграцией Shikimori и Google Books.",
   "author": "OneMediaLib contributors",
