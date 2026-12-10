@@ -1,6 +1,6 @@
 import { App, editorInfoField, MarkdownView, Notice } from 'obsidian';
 import { Decoration, DecorationSet, EditorView, ViewPlugin, ViewUpdate, WidgetType } from '@codemirror/view';
-import { StateEffect } from '@codemirror/state';
+import { EditorState, StateEffect, StateField } from '@codemirror/state';
 
 const refreshVisibility = StateEffect.define<null>();
 const instances = new Set<{ refresh(): void }>();
@@ -25,12 +25,12 @@ export class FrontmatterVisibility {
   private revealed = new Set<string>();
   constructor(private app: App, private showYaml: () => boolean) {}
 
-  private frontmatterRange(view: EditorView, path: string): { from: number; to: number } | null {
-    const fileInfo = view.state.field(editorInfoField, false);
+  private frontmatterRange(state: EditorState, path: string): { from: number; to: number } | null {
+    const fileInfo = state.field(editorInfoField, false);
     const file = fileInfo?.file;
     if (!file || file.path !== path) return null;
     const cached = this.app.metadataCache.getFileCache(file)?.frontmatter;
-    const text = view.state.doc.toString();
+    const text = state.doc.toString();
     const match = text.match(/^---\r?\n[\s\S]*?^---(?=\r?$)/m);
     if (!match) return null;
     const marked = cached?.shikishelf === true || /^shikishelf:\s*true\s*(?:#.*)?$/m.test(match[0]) || (cached?.source === 'shikimori' && cached?.externalId != null) || (/^source:\s*['"]?shikimori['"]?\s*$/m.test(match[0]) && /^externalId:\s*\S+/m.test(match[0]));
@@ -38,28 +38,47 @@ export class FrontmatterVisibility {
     return { from: 0, to: match[0].length };
   }
 
-  private shouldHide(view: EditorView, path: string, range: { from: number; to: number }): boolean {
+  private shouldHide(state: EditorState, path: string, range: { from: number; to: number }): boolean {
     if (this.showYaml() || this.revealed.has(path)) return false;
     // Reveal while the caret/selection is inside YAML so cursor movement and editing remain normal.
-    return !view.state.selection.ranges.some(r => r.from <= range.to && r.to >= range.from);
+    return !state.selection.ranges.some(r => r.from <= range.to && r.to >= range.from);
   }
 
   extension() {
     const visibility = this;
-    return ViewPlugin.fromClass(class {
-      decorations: DecorationSet = Decoration.none;
-      private path = '';
-      constructor(private view: EditorView) { instances.add(this); this.rebuild(); }
+    const field = StateField.define<DecorationSet>({
+      create: state => buildDecorations(state),
+      update: (decorations, transaction) => {
+        if (transaction.docChanged || transaction.selection !== undefined || transaction.effects.some(effect => effect.is(refreshVisibility))) {
+          return buildDecorations(transaction.state);
+        }
+        return decorations.map(transaction.changes);
+      },
+      provide: stateField => EditorView.decorations.from(stateField),
+    });
+
+    function buildDecorations(state: EditorState): DecorationSet {
+      const path = state.field(editorInfoField, false)?.file?.path;
+      if (!path) return Decoration.none;
+      const range = visibility.frontmatterRange(state, path);
+      if (!range || !visibility.shouldHide(state, path, range)) return Decoration.none;
+      const widget = new HiddenFrontmatterWidget(path, p => visibility.reveal(p));
+      return Decoration.set([Decoration.replace({ widget, block: true }).range(range.from, range.to)]);
+    }
+
+    const viewPlugin = ViewPlugin.fromClass(class {
+      constructor(private view: EditorView) { instances.add(this); this.updateNoteClasses(); }
       update(update: ViewUpdate) {
-        if (update.docChanged || update.selectionSet || update.viewportChanged || update.transactions.some(t => t.effects.some(e => e.is(refreshVisibility)))) this.rebuild();
+        if (update.docChanged || update.selectionSet || update.viewportChanged || update.transactions.some(t => t.effects.some(e => e.is(refreshVisibility)))) this.updateNoteClasses();
       }
-      refresh() { this.rebuild(); }
+      refresh() {
+        this.view.dispatch({ effects: refreshVisibility.of(null) });
+        this.updateNoteClasses();
+      }
       destroy() { instances.delete(this); }
-      private rebuild() {
-        this.decorations = Decoration.none;
+      private updateNoteClasses() {
         const info = this.view.state.field(editorInfoField, false);
         const path = info?.file?.path ?? '';
-        this.path = path;
         if (!path) return;
         const text = this.view.state.doc.toString();
         const frontmatter = text.match(/^---\r?\n[\s\S]*?^---(?=\r?$)/m)?.[0] ?? '';
@@ -68,12 +87,10 @@ export class FrontmatterVisibility {
         const sourceRoot=this.view.dom.closest<HTMLElement>('.markdown-source-view');
         sourceRoot?.classList.toggle('ss-shikishelf-note', isShelf);
         sourceRoot?.classList.toggle('ss-yaml-visible', visibility.showYaml() || visibility.revealed.has(path));
-        const range = visibility.frontmatterRange(this.view, path);
-        if (!range || !visibility.shouldHide(this.view, path, range)) return;
-        const widget = new HiddenFrontmatterWidget(path, p => visibility.reveal(p));
-        this.decorations = Decoration.set([Decoration.replace({ widget, block: true }).range(range.from, range.to)]);
       }
-    }, { decorations: plugin => plugin.decorations });
+    });
+
+    return [field, viewPlugin];
   }
 
   private reveal(path: string) { this.revealed.add(path); this.refresh(); }
