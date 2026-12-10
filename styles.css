@@ -294,3 +294,6 @@
  .ss-character-grid { grid-template-columns:repeat(auto-fill,minmax(100px,1fr)); gap:8px; }
  .ss-character { padding:5px; }
 }
+
+.ss-graph-stage { overscroll-behavior:contain; }
+.ss-graph-stage svg { user-select:none; -webkit-user-select:none; }

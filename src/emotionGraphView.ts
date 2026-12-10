@@ -6,6 +6,9 @@ import { normalizeShikimoriImageUrl } from './shikimoriService';
 
 export const GRAPH_VIEW_TYPE = 'shikishelf-emotion-graph';
 export const GRAPH_DETAILS_VIEW_TYPE = 'shikishelf-emotion-graph-details';
+import { Camera, seedPosition } from './graphSimulation';
+import { GraphViewport } from './graphViewport';
+
 const SVG_NS = 'http://www.w3.org/2000/svg';
 
 interface GraphNode { file:TFile; data:ShelfEntry; key:string; x:number; y:number; fingerprint:string }
@@ -76,11 +79,19 @@ export function createInfluenceControl(parent:HTMLElement,settings:ShelfSettings
 
 export class EmotionGraphView extends ItemView {
   private refreshTimer=0;
+  private runtime:GraphViewport<GraphNode,GraphEdge>|null=null;
+  private camera:Camera={x:0,y:0,zoom:1};
+  private topology='';
+  private cameraInitialized=false;
+  private drawGeneration=0;
+  async onClose(){this.drawGeneration++;window.clearTimeout(this.refreshTimer);this.runtime?.dispose();this.runtime=null;}
+
   private selectedKey='';
   private selectedEdgeKey='';
   private kindFilter:'all'|MediaKind='all';
   private positions=new Map<string,{x:number;y:number}>();
-  private comparisonCache=new Map<string,SimilarityBreakdown|null>();
+  private comparisonCache=new Map<string,{left:string;right:string;result:SimilarityBreakdown|null}>();
+  private lastMathFingerprint='';
   private lastNodes:GraphNode[]=[];
   private lastEdges:GraphEdge[]=[];
   constructor(leaf:WorkspaceLeaf,private storage:VaultRepository,private settings:()=>ShelfSettings,private save:()=>Promise<void>){super(leaf);}
@@ -94,6 +105,9 @@ export class EmotionGraphView extends ItemView {
   refresh(){window.clearTimeout(this.refreshTimer);this.refreshTimer=window.setTimeout(()=>void this.draw(),100);}
 
   private async draw(){
+    const generation=++this.drawGeneration;
+    const wasActive=this.runtime?.simulation.active??false;
+    this.runtime?.dispose();this.runtime=null;
     const root=this.contentEl;root.empty();root.addClass('ss-emograph');
     const toolbar=root.createDiv({cls:'ss-graph-toolbar'});
     const kind=toolbar.createEl('select',{attr:{'aria-label':'Фильтр по типу'}});
@@ -102,6 +116,7 @@ export class EmotionGraphView extends ItemView {
     const selection=toolbar.createSpan({cls:'ss-graph-selection',text:this.selectedKey?'Узел выбран':'Выберите узел'});
     const open=toolbar.createEl('button',{text:'Открыть карточку',attr:{type:'button',disabled:'true'}});
     const similar=toolbar.createEl('button',{text:'Показать похожее',attr:{type:'button',disabled:'true'}});
+    const fit=toolbar.createEl('button',{text:'Вписать граф',attr:{type:'button'}});
     const help=root.createDiv({cls:'ss-graph-legend'});
     help.createSpan({cls:'ss-graph-legend-auto',text:'Автоматическое сходство'});help.createSpan({cls:'ss-graph-legend-manual',text:'Ручная связь'});
     const host=root.createDiv({cls:'ss-graph-stage'});
@@ -110,62 +125,56 @@ export class EmotionGraphView extends ItemView {
     const linkLayer=document.createElementNS(SVG_NS,'g');viewport.appendChild(linkLayer);
     const nodeLayer=document.createElementNS(SVG_NS,'g');viewport.appendChild(nodeLayer);
     const all=await this.storage.all();
+    if(generation!==this.drawGeneration)return;
     const rows=all.filter(row=>kind.value==='all'||row.data.kind===kind.value).sort((a,b)=>title(a.data).localeCompare(title(b.data),'ru'));
-    const n=rows.length,cx=600,cy=390,R=Math.min(330,Math.max(100,72+Math.sqrt(n)*30));
+    const n=rows.length;
     const nodes:GraphNode[]=rows.map((row,index)=>{
       let pos=this.positions.get(titleKey(row.data));
-      if(!pos){const angle=2*Math.PI*index/Math.max(n,1)-Math.PI/2;pos={x:cx+Math.cos(angle)*R,y:cy+Math.sin(angle)*R};this.positions.set(titleKey(row.data),pos);}
+      if(!pos){pos=seedPosition(index,n);this.positions.set(titleKey(row.data),pos);}
       return{...row,key:titleKey(row.data),x:pos.x,y:pos.y,fingerprint:entryFingerprint(row.data)};
     });
     const mathFingerprint=mathSettingsFingerprint(this.settings());
+    if(mathFingerprint!==this.lastMathFingerprint){this.comparisonCache.clear();this.lastMathFingerprint=mathFingerprint;}
     const manual=new Set(this.settings().manualEmotionLinks??[]);
     const threshold=clamp(Number(this.settings().similarityThreshold??0.75),0,1);
     const edges:GraphEdge[]=[];
-    for(let i=0;i<nodes.length;i++)for(let j=i+1;j<nodes.length;j++){
+    let sliceStart=performance.now();
+    for(let i=0;i<nodes.length;i++){
+      if(performance.now()-sliceStart>12){await new Promise<void>(resolve=>window.setTimeout(resolve,0));if(generation!==this.drawGeneration)return;sliceStart=performance.now();}
+      for(let j=i+1;j<nodes.length;j++){
       const left=nodes[i],right=nodes[j],key=linkKey(left.key,right.key),isManual=manual.has(key);
-      const cacheKey=`${key}|${left.fingerprint}|${right.fingerprint}|${mathFingerprint}`;
-      let comparison=this.comparisonCache.get(cacheKey);
-      if(comparison===undefined&&!this.comparisonCache.has(cacheKey)){comparison=compareEntries(left.data,right.data,this.settings().scales,this.settings().tags,this.settings());this.comparisonCache.set(cacheKey,comparison);}
+      const cached=this.comparisonCache.get(key);
+      let comparison:SimilarityBreakdown|null;
+      if(cached&&cached.left===left.fingerprint&&cached.right===right.fingerprint)comparison=cached.result;
+      else{comparison=compareEntries(left.data,right.data,this.settings().scales,this.settings().tags,this.settings());this.comparisonCache.set(key,{left:left.fingerprint,right:right.fingerprint,result:comparison});}
       const automatic=Boolean(comparison&&comparison.score>=threshold);
       if(isManual||automatic)edges.push({key,left,right,manual:isManual,automatic,comparison:comparison??null});
+    }
     }
     if(this.comparisonCache.size>Math.max(20000,nodes.length*(nodes.length-1)))this.comparisonCache.clear();
     this.lastNodes=nodes;this.lastEdges=edges;
     if(!nodes.some(node=>node.key===this.selectedKey))this.selectedKey='';
-    let tx=0,ty=0,zoom=1,panning=false,dragged=false,dragNode:GraphNode|null=null,lastX=0,lastY=0;
-    const groups=new Map<string,SVGGElement>(),lines=new Map<string,SVGLineElement>();
-    const transform=()=>viewport.setAttribute('transform',`translate(${tx} ${ty}) scale(${zoom})`);
-    const updateEdge=(edge:GraphEdge)=>{const line=lines.get(edge.key);if(!line)return;line.setAttribute('x1',String(edge.left.x));line.setAttribute('y1',String(edge.left.y));line.setAttribute('x2',String(edge.right.x));line.setAttribute('y2',String(edge.right.y));};
-    for(const edge of edges){
-      const line=document.createElementNS(SVG_NS,'line');line.setAttribute('class',`ss-graph-edge${edge.manual?' is-manual':''}${edge.automatic?' is-automatic':''}`);line.setAttribute('data-score',edge.comparison?String(edge.comparison.score):'');line.setAttribute('tabindex','0');line.setAttribute('aria-label',`${title(edge.left.data)} — ${title(edge.right.data)}${edge.manual?' · ручная связь':''}`);
-      line.onpointerdown=event=>{event.stopPropagation();dragged=false;this.selectedEdgeKey=edge.key;this.selectedKey=edge.left.key;selection.setText(`${title(edge.left.data)} ↔ ${title(edge.right.data)}`);similar.disabled=false;open.disabled=false;line.classList.add('is-selected');};
-      line.onclick=event=>{event.stopPropagation();this.selectedEdgeKey=edge.key;void this.showReport(edge.left,edges,nodes);};
-      linkLayer.appendChild(line);lines.set(edge.key,line);updateEdge(edge);
-    }
-    for(const node of nodes){
-      const group=document.createElementNS(SVG_NS,'g');group.setAttribute('class',`ss-graph-node${node.key===this.selectedKey?' is-selected':''}`);group.setAttribute('data-key',node.key);group.setAttribute('transform',`translate(${node.x} ${node.y})`);group.setAttribute('tabindex','0');group.setAttribute('role','button');group.setAttribute('aria-label',title(node.data));
-      const radius=clamp(7+Math.sqrt(edges.filter(edge=>edge.left.key===node.key||edge.right.key===node.key).length),7,17);
-      const circle=document.createElementNS(SVG_NS,'circle');circle.setAttribute('r',String(radius));group.appendChild(circle);
-      const label=document.createElementNS(SVG_NS,'text');label.setAttribute('x',String(radius+5));label.setAttribute('y','4');label.textContent=title(node.data).slice(0,34);group.appendChild(label);
-      group.onpointerdown=event=>{event.stopPropagation();dragNode=node;dragged=false;lastX=event.clientX;lastY=event.clientY;this.selectNode(node,selection,open,similar);svg.setPointerCapture(event.pointerId);};
-      group.onkeydown=event=>{if(event.key==='Enter'){event.preventDefault();void this.app.workspace.getLeaf(false).openFile(node.file);}else if(event.key===' '){event.preventDefault();this.selectNode(node,selection,open,similar);}};
-      group.ondblclick=()=>void this.app.workspace.getLeaf(false).openFile(node.file);
-      group.oncontextmenu=event=>{event.preventDefault();this.selectNode(node,selection,open,similar);const menu=new Menu();menu.addItem(item=>item.setTitle('Открыть карточку').setIcon('file-text').onClick(()=>void this.app.workspace.getLeaf(false).openFile(node.file)));menu.addItem(item=>item.setTitle('Показать похожее').setIcon('git-fork').onClick(()=>void this.showReport(node,edges,nodes)));menu.showAtMouseEvent(event);};
-      nodeLayer.appendChild(group);groups.set(node.key,group);
-    }
-    svg.onpointerdown=event=>{if(event.target!==svg&&event.target!==host)return;panning=true;dragged=false;lastX=event.clientX;lastY=event.clientY;svg.setPointerCapture(event.pointerId);};
-    svg.onpointermove=event=>{
-      if(dragNode){const rect=svg.getBoundingClientRect(),px=(event.clientX-rect.left)*1200/rect.width,py=(event.clientY-rect.top)*780/rect.height;dragNode.x=(px-tx)/zoom;dragNode.y=(py-ty)/zoom;this.positions.set(dragNode.key,{x:dragNode.x,y:dragNode.y});groups.get(dragNode.key)?.setAttribute('transform',`translate(${dragNode.x} ${dragNode.y})`);edges.forEach(updateEdge);if(Math.abs(event.clientX-lastX)+Math.abs(event.clientY-lastY)>2)dragged=true;lastX=event.clientX;lastY=event.clientY;}
-      else if(panning){const rect=svg.getBoundingClientRect();tx+=(event.clientX-lastX)*1200/rect.width;ty+=(event.clientY-lastY)*780/rect.height;if(Math.abs(event.clientX-lastX)+Math.abs(event.clientY-lastY)>2)dragged=true;lastX=event.clientX;lastY=event.clientY;transform();}
-    };
-    svg.onpointerup=()=>{dragNode=null;panning=false;};svg.onpointercancel=()=>{dragNode=null;panning=false;};
-    svg.onwheel=event=>{event.preventDefault();zoom=clamp(zoom*(event.deltaY<0?1.1:0.9),0.35,3);transform();};
+    const topology=JSON.stringify([nodes.map(node=>node.key),edges.map(edge=>[edge.key,edge.comparison?.score??1])]);
+    const active=wasActive||topology!==this.topology;
+    this.topology=topology;
+    this.runtime=new GraphViewport(svg,viewport,nodeLayer,linkLayer,nodes,edges,this.camera,
+      ()=>this.selectedKey,node=>title(node.data),
+      node=>this.selectNode(node,selection,open,similar),
+      edge=>{this.selectNode(edge.left,selection,open,similar);this.selectedEdgeKey=edge.key;void this.showReport(edge.left,edges,nodes);},
+      (node,group)=>{
+        group.onkeydown=event=>{if(event.key==='Enter'){event.preventDefault();void this.app.workspace.getLeaf(false).openFile(node.file);}else if(event.key===' '){event.preventDefault();this.selectNode(node,selection,open,similar);this.runtime?.requestRender();}};
+        group.ondblclick=()=>void this.app.workspace.getLeaf(false).openFile(node.file);
+        group.oncontextmenu=event=>{event.preventDefault();this.selectNode(node,selection,open,similar);this.runtime?.requestRender();const menu=new Menu();menu.addItem(item=>item.setTitle('Открыть карточку').setIcon('file-text').onClick(()=>void this.app.workspace.getLeaf(false).openFile(node.file)));menu.addItem(item=>item.setTitle('Показать похожее').setIcon('git-fork').onClick(()=>void this.showReport(node,edges,nodes)));menu.showAtMouseEvent(event);};
+      },node=>this.positions.set(node.key,{x:node.x,y:node.y}),active,!this.cameraInitialized);
+    this.cameraInitialized=true;
+    fit.onclick=()=>this.runtime?.fit();
+    const selected=nodes.find(node=>node.key===this.selectedKey);
+    if(selected)this.selectNode(selected,selection,open,similar);
     open.onclick=()=>{const node=nodes.find(item=>item.key===this.selectedKey);if(node)void this.app.workspace.getLeaf(false).openFile(node.file);};
     similar.onclick=()=>{const node=nodes.find(item=>item.key===this.selectedKey);if(node)void this.showReport(node,edges,nodes);};
     kind.onchange=()=>{this.kindFilter=kind.value as 'all'|MediaKind;this.selectedEdgeKey='';void this.draw();};
-    transform();
     if(!nodes.length)host.createDiv({cls:'ss-graph-empty',text:'В медиатеке пока нет произведений.'});
-    else if(!edges.length)host.createDiv({cls:'ss-graph-empty',text:'Связей пока нет. Заполните базовые эмоциональные шкалы у тайтлов или создайте ручную связь.'});
+    else if(!edges.length)help.createDiv({cls:'ss-graph-notice',text:'Связей пока нет. Заполните базовые эмоциональные шкалы у тайтлов или создайте ручную связь.'});
   }
 
   private selectNode(node:GraphNode,label:HTMLElement,open:HTMLButtonElement,similar:HTMLButtonElement){
@@ -173,7 +182,7 @@ export class EmotionGraphView extends ItemView {
     this.contentEl.querySelectorAll('.ss-graph-node.is-selected').forEach(element=>element.classList.remove('is-selected'));
     this.contentEl.querySelector(`.ss-graph-node[data-key="${CSS.escape(node.key)}"]`)?.classList.add('is-selected');
   }
-  async showSimilarFor(kind:MediaKind,id:number|string){this.kindFilter='all';await this.draw();const node=this.lastNodes.find(item=>item.data.kind===kind&&String(item.data.id)===String(id));if(node){this.selectedKey=node.key;await this.showReport(node,this.lastEdges,this.lastNodes);}}
+  async showSimilarFor(kind:MediaKind,id:number|string){this.kindFilter='all';await this.draw();const node=this.lastNodes.find(item=>item.data.kind===kind&&String(item.data.id)===String(id));if(node){this.selectedKey=node.key;this.runtime?.requestRender();await this.showReport(node,this.lastEdges,this.lastNodes);}}
   private async showReport(node:GraphNode,edges:GraphEdge[],nodes:GraphNode[]){
     const links=edges.filter(edge=>edge.left.key===node.key||edge.right.key===node.key).map(edge=>({peer:edge.left.key===node.key?edge.right:edge.left,manual:edge.manual,automatic:edge.automatic,comparison:edge.comparison}));
     const report:SimilarityReport={selected:node,links};
